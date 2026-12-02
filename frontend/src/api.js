@@ -9,10 +9,13 @@ export function withSession(token) {
     catalog: () => get('/catalog'),
     runs: (shift = '') => get(`/runs${shift ? '?shift=' + encodeURIComponent(shift) : ''}`),
     panels: () => get('/panels'),
+    joints: () => get('/joints'),
     trials: panel => get(`/trials${panel ? '?panel_id=' + panel : ''}`),
     logRun: data => post('/runs', data),
     propose: data => post('/panels', data),
     issue: (id, confirmed) => post(`/panels/${id}/issue`, {confirm_shadow:confirmed}),
+    proposeJoint: data => post('/joints', data),
+    issueJoint: (id, confirmed) => post(`/joints/${id}/issue`, {confirm_shadow:confirmed}),
     report: data => post('/trials', data),
     review: (id, data) => post(`/trials/${id}/review`, data),
   };

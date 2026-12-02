@@ -7,6 +7,7 @@ from lab.catalog_models import Measure, Series
 from lab.constants import PanelState
 from lab.database import initialize, open_session
 from lab.identity_models import Operator
+from lab.joint_models import JointItem, JointLeg, JointLink, JointPanel
 from lab.panel_models import Panel, PanelItem
 from lab.run_models import CheckMark, WatchRun
 from lab.settings import DEMO_PASSWORD
@@ -32,16 +33,21 @@ def seed():
         if series is None:
             series = Series(code="Y7", label="云脊七号 · 空载影子线路")
             db.add(series)
-        if db.scalar(select(Series).where(Series.code == "X3")) is None:
-            db.add(Series(code="X3", label="霞岭三号 · 样本待积累"))
+        paired = db.scalar(select(Series).where(Series.code == "X3"))
+        if paired is None:
+            paired = Series(code="X3", label="霞岭三号 · 共用剪片工位")
+            db.add(paired)
+        else:
+            paired.label = "霞岭三号 · 共用剪片工位"
         db.flush()
-        refs = set(db.scalars(select(WatchRun.ref).where(WatchRun.series_id == series.id)))
-        for attrs, values in historical_runs():
-            if attrs["ref"] in refs:
-                continue
-            db.add(WatchRun(series_id=series.id, recorder="duan", **attrs,
-                            marks=[CheckMark(measure_id=item.id, value=value)
-                                   for item, value in zip(catalog, values, strict=True)]))
+        for line, line_seed in ((series, 1080), (paired, 2081)):
+            refs = set(db.scalars(select(WatchRun.ref).where(WatchRun.series_id == line.id)))
+            for attrs, values in historical_runs(line.code, line_seed):
+                if attrs["ref"] in refs:
+                    continue
+                db.add(WatchRun(series_id=line.id, recorder="duan", **attrs,
+                                marks=[CheckMark(measure_id=item.id, value=value)
+                                       for item, value in zip(catalog, values, strict=True)]))
         if series.current_panel_id is None and db.scalar(select(Panel).where(Panel.reference == "RP-DEMO-Y7")) is None:
             panel = Panel(series_id=series.id, reference="RP-DEMO-Y7", title="并行观察 · 全目录旧版",
                           cutoff_day=CUTOFF, budget=6, state=PanelState.ISSUED, requested_by="duan", issued_by="ning",
@@ -50,8 +56,17 @@ def seed():
             db.add(panel)
             db.flush()
             series.current_panel_id = panel.id
+        if paired.current_panel_id is None and db.scalar(select(Panel).where(Panel.reference == "RP-DEMO-X3")) is None:
+            panel = Panel(series_id=paired.id, reference="RP-DEMO-X3", title="并行观察 · 全目录旧版",
+                          cutoff_day=CUTOFF, budget=6, state=PanelState.ISSUED, requested_by="duan", issued_by="ning",
+                          explanation="演示旧版保留全部项目，等待完成双班试行后替换。",
+                          items=[PanelItem(measure_id=item.id, selected=True) for item in catalog])
+            db.add(panel)
+            db.flush()
+            paired.current_panel_id = panel.id
         db.commit()
-        tracked = (Operator, Measure, Series, WatchRun, CheckMark, Panel, PanelItem, ShadowTrial)
+        tracked = (Operator, Measure, Series, WatchRun, CheckMark, Panel, PanelItem, ShadowTrial,
+                   JointPanel, JointItem, JointLeg, JointLink)
         return {m.__tablename__: db.scalar(select(func.count()).select_from(m)) for m in tracked}
 
 

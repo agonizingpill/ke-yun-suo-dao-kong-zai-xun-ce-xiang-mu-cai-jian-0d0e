@@ -6,6 +6,7 @@ from redis import Redis
 from sqlalchemy import text
 
 from .database import open_session
+from .joint_service import process_pending_joint
 from .panel_service import process_pending
 from .settings import QUEUE_KEY, REDIS_URL
 
@@ -21,9 +22,10 @@ def main():
             with open_session() as db:
                 db.execute(text("SELECT 1"))
                 has_work = process_pending(db)
+                has_joint = process_pending_joint(db)
             queue.ping()
             beat.touch()
-            if not has_work:
+            if not has_work and not has_joint:
                 queue.brpop(QUEUE_KEY, timeout=3)
         except Exception:
             logger.exception("Worker dependency or sampler failed; durable candidate retained")

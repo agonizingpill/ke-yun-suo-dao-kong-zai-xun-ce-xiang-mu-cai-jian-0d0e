@@ -24,3 +24,11 @@ class TrialState(StrEnum):
     RECORDED = "recorded"
     APPROVED = "approved"
     RETURNED = "returned"
+
+
+class JointState(StrEnum):
+    QUEUED = "queued"
+    TRIAL = "trial"
+    REJECTED = "rejected"
+    RETURNED = "returned"
+    ISSUED = "issued"

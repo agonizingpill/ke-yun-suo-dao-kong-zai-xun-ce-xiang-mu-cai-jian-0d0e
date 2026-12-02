@@ -5,10 +5,11 @@ import {loginPage} from './pages/login.js';
 import {catalogPage} from './pages/catalog.js';
 import {runsPage} from './pages/runs.js';
 import {panelsPage} from './pages/panels.js';
+import {jointsPage} from './pages/joints.js';
 import {trialsPage} from './pages/trials.js';
 
 const app = document.querySelector('#app');
-const routes = {catalog:catalogPage, runs:runsPage, panel:panelsPage, trials:trialsPage};
+const routes = {catalog:catalogPage, runs:runsPage, panel:panelsPage, joints:jointsPage, trials:trialsPage};
 let toast = '';
 
 async function render() {

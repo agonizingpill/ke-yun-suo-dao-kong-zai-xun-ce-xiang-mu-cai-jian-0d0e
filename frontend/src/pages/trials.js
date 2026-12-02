@@ -30,6 +30,7 @@ export async function trialsPage(root, ctx) {
     ${active ? `<label class="filter">影子版<select id="select-panel">
       ${panels.map(row => `<option value="${row.id}" ${row.id === active.id ? 'selected' : ''}>${esc(row.reference)} · ${esc(panelStates[row.state])}</option>`).join('')}
       </select></label>` : note('先递交一个候选面板。')}
+    ${active?.metrics?.joint_reference ? `<p class="sub">本面板属于联签 ${esc(active.metrics.joint_reference)}，两侧各自完成双班复核后一起切换。</p>` : ''}
     <div class="shift-layout">${Object.keys(shifts).map(shift => {
         const entry = history.find(row => row.shift === shift);
         return station(shift,entry,runs.find(run => run.id === entry?.run_id),role === 'supervisor');

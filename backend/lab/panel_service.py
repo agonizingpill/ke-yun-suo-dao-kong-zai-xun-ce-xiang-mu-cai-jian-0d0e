@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from .audit import record
 from .catalog import require_series
-from .catalog_models import Measure
+from .catalog_models import Measure, Series
 from .constants import PanelState, Shift, TrialState
 from .panel_models import Panel, PanelItem
 from .rfe_ranker import InadequateSample, fit_optional
@@ -85,8 +85,18 @@ def process_pending(db):
 
 
 def issue_panel(db, panel_id, actor, confirmed):
+    from .joint_models import JointLeg
+    from .joint_service import linked_partner, return_joint_if_stale, selected_ids
+
     panel = panel_by_id(db, panel_id)
-    series = require_series(db, panel.series_id, lock=True)
+    # Lock every series row in id order; joint switches do the same, so a single
+    # sign and a joint switch always serialise and are judged by completion order.
+    series_by_id = {row.id: row for row in db.scalars(
+        select(Series).order_by(Series.id).with_for_update())}
+    series = series_by_id.get(panel.series_id)
+    if series is None:
+        raise HTTPException(404, "找不到车型台账。")
+    partner_id = linked_partner(db, series.id)
     db.refresh(panel, with_for_update=True)
     if panel.state != PanelState.TRIAL:
         raise HTTPException(409, "只有通过拟合的影子试行单可签发。")
@@ -100,11 +110,20 @@ def issue_panel(db, panel_id, actor, confirmed):
     locked = set(db.scalars(select(Measure.id).where(Measure.locked.is_(True))))
     if locked.difference(item.measure_id for item in panel.items if item.selected and item.rank is None):
         raise HTTPException(409, "面板遗漏锁定项目，禁止签发。")
+    if db.scalar(select(JointLeg.id).where(JointLeg.panel_id == panel.id)) is not None:
+        raise HTTPException(409, "该面板属于联签候选，须由联签一起切换，不能单签。")
+    if partner_id is not None:
+        partner_panel_id = series_by_id[partner_id].current_panel_id
+        if partner_panel_id is not None:
+            partner_panel = panel_by_id(db, partner_panel_id, lock=True)
+            if selected_ids(panel) != selected_ids(partner_panel):
+                raise HTTPException(409, "联签生效后，单签若使两车型项目不同则驳回。")
     if series.current_panel_id is not None:
         previous = panel_by_id(db, series.current_panel_id, lock=True)
         previous.state = PanelState.ARCHIVED
     panel.state, panel.issued_by = PanelState.ISSUED, actor
     series.current_panel_id = panel.id
+    return_joint_if_stale(db, series.id)
     record(db, actor, "issue_shadow_panel", panel.reference)
     db.commit()
     return panel

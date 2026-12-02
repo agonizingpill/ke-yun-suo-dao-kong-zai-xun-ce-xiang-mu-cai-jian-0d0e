@@ -29,13 +29,17 @@ def marks(label, rng):
             rng.uniform(6, 18), rng.randint(0, 7), rng.randint(0, 34)]
 
 
-def historical_runs():
-    rng = Random(1080)
+def _series_runs(code, seed):
+    rng = Random(seed)
     for day in range(1, 19):
         for shift_index, shift in enumerate(Shift):
             label = (day + shift_index) % 2
-            yield {"day": date(2026, 11, day), "ref": f"Y7-{day:02d}-{'A' if shift_index == 0 else 'P'}",
+            yield {"day": date(2026, 11, day), "ref": f"{code}-{day:02d}-{'A' if shift_index == 0 else 'P'}",
                    "shift": shift, "camera_review": bool(label)}, marks(label, rng)
     for offset, shift in enumerate(Shift, 1):
-        yield {"day": CUTOFF + timedelta(days=offset), "ref": f"Y7-TRIAL-{offset}",
+        yield {"day": CUTOFF + timedelta(days=offset), "ref": f"{code}-TRIAL-{offset}",
                "shift": shift, "camera_review": False}, marks(0, rng)
+
+
+def historical_runs(code="Y7", seed=1080):
+    return _series_runs(code, seed)

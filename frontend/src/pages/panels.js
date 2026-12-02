@@ -11,10 +11,11 @@ function rankings(active, catalog, role) {
   return `<article class="rank-sheet" data-panel="${active.id}">
     <header><div><p class="code">${esc(active.reference)}</p><h2>${esc(active.title)}</h2></div>${label(panelStates[active.state], active.state)}</header>
     <p>采样截止 ${esc(active.cutoff_day)} · 自选预算 ${active.budget} 项</p>
+    ${active.metrics?.joint_reference ? `<p class="sub">来自联签 ${esc(active.metrics.joint_reference)}，两侧须一起切换，不能单签。</p>` : ''}
     <p>${esc(active.explanation || '正在按日期留组计算。')}</p>
     ${active.metrics ? rankReport(active.metrics) : ''}
     ${active.items.length ? `<div class="ledger">${compactTable(active.items,catalog)}</div>` : ''}
-    ${active.state === 'trial' && role === 'supervisor' ? `<form id="issue-form">
+    ${active.state === 'trial' && role === 'supervisor' && !active.metrics?.joint_reference ? `<form id="issue-form">
       <label class="check"><input type="checkbox" name="confirm" required>仅发布模拟回看影子版</label>
       <button type="submit">签发影子版</button>${inlineError}</form>` : ''}
     ${active.state === 'trial' ? `<a href="#trials?id=${active.id}">核对两班试行回执</a>` : ''}
